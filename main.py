@@ -1,4 +1,6 @@
 
+
+
 import asyncio
 import logging
 import os
@@ -26,6 +28,7 @@ from handlers.approval import register_approval_handlers
 from handlers.settings import register_settings_handlers
 from handlers.broadcast import register_broadcast_handlers
 from handlers.owner import register_owner_handlers
+from handlers.channel import register_channel_handlers
 
 from services.approval_service import approve_pending_requests
 from services.scheduler import start_scheduler, scheduler
@@ -61,7 +64,6 @@ async def start_health_server():
     site = web.TCPSite(runner, "0.0.0.0", port)
 
     await site.start()
-
     logger.info("Health server started on port %s", port)
 
     return runner
@@ -78,11 +80,9 @@ async def main():
         await initialize_database()
         database_ready = True
 
-        logger.info("MongoDB connected successfully.")
+        logger.info("MongoDB connected.")
 
         await app.start()
-
-        logger.info("Telegram bot connected.")
 
         register_start_handlers(app)
         register_dashboard_handlers(app)
@@ -90,6 +90,7 @@ async def main():
         register_settings_handlers(app)
         register_broadcast_handlers(app)
         register_owner_handlers(app)
+        register_channel_handlers(app)
 
         runner = await start_health_server()
 
@@ -112,7 +113,7 @@ async def main():
         await idle()
 
     except Exception:
-        logger.exception("Bot startup or runtime failed.")
+        logger.exception("Bot startup failed.")
         raise
 
     finally:
