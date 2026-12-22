@@ -27,7 +27,10 @@ from handlers.settings import register_settings_handlers
 from handlers.broadcast import register_broadcast_handlers
 from handlers.owner import register_owner_handlers
 from handlers.channel import register_channel_handlers
-from handlers.pending import register_pending_handlers
+from handlers.pending import (
+    register_pending_handlers,
+    approval_tasks
+)
 
 from services.approval_service import approve_pending_requests
 from services.scheduler import start_scheduler, scheduler
@@ -49,26 +52,44 @@ app = Client(
 
 
 async def health_check(request):
-    return web.Response(text="Auto Approval Bot is running!")
+    return web.Response(
+        text="Auto Approval Bot is running!"
+    )
 
 
 async def start_health_server():
+
     server = web.Application()
-    server.router.add_get("/health", health_check)
+
+    server.router.add_get(
+        "/health",
+        health_check
+    )
 
     runner = web.AppRunner(server)
+
     await runner.setup()
 
     port = int(os.getenv("PORT", "10000"))
-    site = web.TCPSite(runner, "0.0.0.0", port)
+
+    site = web.TCPSite(
+        runner,
+        "0.0.0.0",
+        port
+    )
 
     await site.start()
-    logger.info("Health server started on port %s", port)
+
+    logger.info(
+        "Health server started on port %s",
+        port
+    )
 
     return runner
 
 
 async def main():
+
     validate_config()
 
     tasks = []
@@ -76,7 +97,9 @@ async def main():
     database_ready = False
 
     try:
+
         await initialize_database()
+
         database_ready = True
 
         logger.info("MongoDB connected.")
@@ -99,30 +122,55 @@ async def main():
         running_jobs = await get_running_jobs()
 
         for job in running_jobs:
+
+            chat_id = job["chat_id"]
+            owner_id = job["owner_id"]
+
             task = asyncio.create_task(
                 approve_pending_requests(
                     app,
-                    job["chat_id"],
-                    job["owner_id"]
+                    chat_id,
+                    owner_id
                 )
             )
+
             tasks.append(task)
 
-        logger.info("Auto Approval Bot started successfully!")
+            # Register startup tasks in the pending handler manager.
+            approval_tasks[chat_id] = task
+
+            logger.info(
+                "Resumed approval job for chat %s",
+                chat_id
+            )
+
+        logger.info(
+            "Auto Approval Bot started successfully!"
+        )
 
         await idle()
 
     except Exception:
-        logger.exception("Bot startup failed.")
+
+        logger.exception(
+            "Bot startup failed."
+        )
+
         raise
 
     finally:
+
         for task in tasks:
+
             if not task.done():
                 task.cancel()
 
         if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
+
+            await asyncio.gather(
+                *tasks,
+                return_exceptions=True
+            )
 
         if scheduler.running:
             scheduler.shutdown(wait=False)
