@@ -1,6 +1,4 @@
 
-
-
 import asyncio
 import logging
 import os
@@ -29,6 +27,7 @@ from handlers.settings import register_settings_handlers
 from handlers.broadcast import register_broadcast_handlers
 from handlers.owner import register_owner_handlers
 from handlers.channel import register_channel_handlers
+from handlers.pending import register_pending_handlers
 
 from services.approval_service import approve_pending_requests
 from services.scheduler import start_scheduler, scheduler
@@ -91,6 +90,7 @@ async def main():
         register_broadcast_handlers(app)
         register_owner_handlers(app)
         register_channel_handlers(app)
+        register_pending_handlers(app)
 
         runner = await start_health_server()
 
