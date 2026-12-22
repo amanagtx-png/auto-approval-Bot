@@ -1,4 +1,5 @@
 
+
 import asyncio
 import logging
 import os
@@ -14,7 +15,11 @@ from config import (
     validate_config
 )
 
-from database import get_running_jobs, close_database
+from database import (
+    initialize_database,
+    get_running_jobs,
+    close_database
+)
 
 from handlers.start import register_start_handlers
 from handlers.dashboard import register_dashboard_handlers
@@ -57,6 +62,7 @@ async def start_health_server():
     site = web.TCPSite(runner, "0.0.0.0", port)
 
     await site.start()
+
     logger.info("Health server started on port %s", port)
 
     return runner
@@ -67,9 +73,16 @@ async def main():
 
     tasks = []
     runner = None
+    database_ready = False
 
     try:
+        await initialize_database()
+        database_ready = True
+
+        logger.info("MongoDB connected successfully.")
+
         await app.start()
+
         logger.info("Telegram bot connected.")
 
         register_start_handlers(app)
@@ -83,7 +96,6 @@ async def main():
 
         start_scheduler(app, OWNER_ID)
 
-        # Resume jobs that were running before a restart.
         running_jobs = await get_running_jobs()
 
         for job in running_jobs:
@@ -121,7 +133,8 @@ async def main():
         if app.is_connected:
             await app.stop()
 
-        await close_database()
+        if database_ready:
+            await close_database()
 
 
 if __name__ == "__main__":
