@@ -35,11 +35,12 @@ DEFAULT_DM_MESSAGE = (
     "Welcome!"
 )
 
-# Validate required configuration
+
 def validate_config():
+
     missing = []
 
-    if not API_ID:
+    if API_ID <= 0:
         missing.append("API_ID")
 
     if not API_HASH:
@@ -48,7 +49,7 @@ def validate_config():
     if not BOT_TOKEN:
         missing.append("BOT_TOKEN")
 
-    if not OWNER_ID:
+    if OWNER_ID <= 0:
         missing.append("OWNER_ID")
 
     if not MONGO_URL:
@@ -56,6 +57,21 @@ def validate_config():
 
     if missing:
         raise ValueError(
-            "Missing environment variables: "
+            "Missing or invalid environment variables: "
             + ", ".join(missing)
+        )
+
+    if APPROVAL_BATCH_SIZE <= 0:
+        raise ValueError(
+            "APPROVAL_BATCH_SIZE must be greater than 0."
+        )
+
+    if APPROVAL_INTERVAL <= 0:
+        raise ValueError(
+            "APPROVAL_INTERVAL must be greater than 0."
+        )
+
+    if not 1 <= PORT <= 65535:
+        raise ValueError(
+            "PORT must be between 1 and 65535."
         )
