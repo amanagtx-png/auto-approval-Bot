@@ -1,8 +1,11 @@
 
-from pyrogram import filters
-from pyrogram.types import Message
 
-from database import save_dm_settings, get_user_channels
+from pyrogram import filters
+
+from database import (
+    get_user_channels,
+    save_dm_settings
+)
 
 
 def register_settings_handlers(app):
@@ -10,11 +13,11 @@ def register_settings_handlers(app):
     @app.on_message(
         filters.command("setdm") & filters.private
     )
-    async def set_dm_command(client, message: Message):
+    async def set_dm_message(client, message):
 
         if len(message.command) < 3:
             await message.reply_text(
-                "❌ Wrong format!\n\n"
+                "❌ Incorrect format.\n\n"
                 "Use:\n"
                 "/setdm CHANNEL_ID Your welcome message"
             )
@@ -30,23 +33,42 @@ def register_settings_handlers(app):
 
         owner_id = message.from_user.id
 
-        channels = await get_user_channels(owner_id)
+        dm_message = message.text.split(
+            maxsplit=2
+        )[2].strip()
 
-        if not any(c["chat_id"] == chat_id for c in channels):
+        if not dm_message:
             await message.reply_text(
-                "❌ This channel is not registered to you."
+                "❌ Please enter a DM message."
             )
             return
 
-        dm_message = " ".join(message.command[2:])
+        channels = await get_user_channels(owner_id)
 
-        await save_dm_settings(
+        channel_exists = any(
+            channel["chat_id"] == chat_id
+            for channel in channels
+        )
+
+        if not channel_exists:
+            await message.reply_text(
+                "❌ This channel is not connected to your account."
+            )
+            return
+
+        saved = await save_dm_settings(
             chat_id=chat_id,
             owner_id=owner_id,
             message=dm_message
         )
 
-        await message.reply_text(
-            "✅ Your DM welcome message has been saved!\n\n"
-            f"Message:\n{dm_message}"
-        )
+        if saved:
+            await message.reply_text(
+                "✅ **DM Message Updated!**\n\n"
+                f"Channel ID: `{chat_id}`\n\n"
+                "Your new approval message has been saved."
+            )
+        else:
+            await message.reply_text(
+                "❌ Could not save your DM message. Please try again."
+            )
