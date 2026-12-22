@@ -1,15 +1,11 @@
 
-
 import logging
 
 from pyrogram import filters
 from pyrogram.types import ChatJoinRequest, ChatMemberUpdated
 from pyrogram.enums import ChatMemberStatus
 
-from database import (
-    get_channel,
-    add_channel
-)
+from database import get_channel, add_channel
 
 logger = logging.getLogger(__name__)
 
@@ -25,17 +21,27 @@ def register_approval_handlers(app):
 
             member = update.new_chat_member
 
-            if member.user.id != (await client.get_me()).id:
+            bot_user = await client.get_me()
+
+            if member.user.id != bot_user.id:
                 return
 
             if member.status != ChatMemberStatus.ADMINISTRATOR:
                 return
 
             chat = update.chat
+            admin_user = update.from_user
+
+            if not admin_user:
+                logger.warning(
+                    "Admin update has no actor for chat %s",
+                    chat.id
+                )
+                return
 
             await add_channel(
                 chat_id=chat.id,
-                owner_id=update.from_user.id,
+                owner_id=admin_user.id,
                 title=chat.title or "Telegram Chat",
                 username=chat.username
             )
@@ -43,19 +49,24 @@ def register_approval_handlers(app):
             logger.info(
                 "Channel registered: %s by %s",
                 chat.id,
-                update.from_user.id
+                admin_user.id
             )
 
             try:
                 await client.send_message(
-                    update.from_user.id,
-                    f"✅ Successfully connected!\n\n"
-                    f"Chat: {chat.title}\n"
-                    f"ID: `{chat.id}`\n\n"
-                    f"Join requests will now be monitored."
+                    admin_user.id,
+                    "✅ **Successfully Connected!**\n\n"
+                    f"📢 Chat: {chat.title}\n"
+                    f"🆔 ID: `{chat.id}`\n\n"
+                    "Join requests will now be monitored."
                 )
-            except Exception:
-                logger.info("Could not DM the administrator.")
+
+            except Exception as dm_error:
+                logger.info(
+                    "Could not DM administrator %s: %s",
+                    admin_user.id,
+                    dm_error
+                )
 
         except Exception:
             logger.exception("Channel registration failed.")
@@ -83,23 +94,27 @@ def register_approval_handlers(app):
                 chat_id
             )
 
-            dm_message = channel.get("dm_message")
-
-            if dm_message:
-                try:
-                    await client.send_message(
-                        chat_id=user_id,
-                        text=dm_message
-                    )
-                except Exception as dm_error:
-                    logger.warning(
-                        "Could not DM user %s: %s",
-                        user_id,
-                        dm_error
-                    )
-
-        except Exception as error:
+        except Exception:
             logger.exception(
-                "Join request approval failed: %s",
-                error
+                "Join request approval failed for user %s in chat %s",
+                user_id,
+                chat_id
             )
+            return
+
+        dm_message = channel.get("dm_message")
+
+        if dm_message:
+
+            try:
+                await client.send_message(
+                    chat_id=user_id,
+                    text=dm_message
+                )
+
+            except Exception as dm_error:
+                logger.warning(
+                    "Could not DM user %s: %s",
+                    user_id,
+                    dm_error
+                )
