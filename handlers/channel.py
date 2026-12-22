@@ -12,8 +12,8 @@ def register_channel_handlers(app):
 
         if len(message.command) != 2:
             await message.reply_text(
-                "❌ Usage:\n/addchannel -1001234567890\n\n"
-                "Send your channel or group ID."
+                "❌ Usage:\n"
+                "/addchannel -1001234567890"
             )
             return
 
@@ -43,13 +43,13 @@ def register_channel_handlers(app):
                 ChatMemberStatus.ADMINISTRATOR
             ):
                 await message.reply_text(
-                    "❌ You must be an admin of this channel or group."
+                    "❌ You must be an admin first."
                 )
                 return
 
             if bot.status != ChatMemberStatus.ADMINISTRATOR:
                 await message.reply_text(
-                    "❌ Please make the bot an administrator first."
+                    "❌ Make the bot an administrator first."
                 )
                 return
 
@@ -67,13 +67,15 @@ def register_channel_handlers(app):
             )
 
             await message.reply_text(
-                f"✅ Channel connected successfully!\n\n"
+                "✅ Channel connected successfully!\n\n"
                 f"Name: {chat.title}\n"
                 f"ID: `{chat.id}`"
             )
 
         except Exception as error:
             await message.reply_text(
-                "❌ Could not connect this channel.\n"
+                "❌ Could not connect channel.\n"
                 "Check the Chat ID and bot permissions."
             )
+
+
