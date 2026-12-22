@@ -1,13 +1,14 @@
 
 from pyrogram import filters
 from pyrogram.types import (
-    Message,
-    CallbackQuery,
     InlineKeyboardMarkup,
     InlineKeyboardButton
 )
 
-from database import get_user_channels
+from database import (
+    get_user_channels,
+    get_statistics
+)
 
 
 def main_keyboard():
@@ -16,22 +17,26 @@ def main_keyboard():
             InlineKeyboardButton(
                 "➕ Add Channel",
                 callback_data="add_channel"
-            )
-        ],
-        [
+            ),
             InlineKeyboardButton(
                 "📢 My Channels",
                 callback_data="my_channels"
-            ),
-            InlineKeyboardButton(
-                "📊 Statistics",
-                callback_data="statistics"
             )
         ],
         [
             InlineKeyboardButton(
+                "📊 Statistics",
+                callback_data="statistics"
+            ),
+            InlineKeyboardButton(
                 "⚙️ DM Settings",
                 callback_data="dm_settings"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "👥 Pending Requests",
+                callback_data="pending_requests"
             )
         ],
         [
@@ -43,100 +48,210 @@ def main_keyboard():
     ])
 
 
+def back_keyboard():
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "⬅️ Back to Dashboard",
+                callback_data="dashboard_home"
+            )
+        ]
+    ])
+
+
 def register_dashboard_handlers(app):
 
     @app.on_message(
         filters.command("dashboard") & filters.private
     )
-    async def dashboard_command(client, message: Message):
+    async def dashboard_command(client, message):
+
         await message.reply_text(
-            "🤖 **AUTO APPROVAL BOT DASHBOARD**\n\n"
-            "Welcome! Select an option below:",
+            "🤖 **Auto Approval Bot Dashboard**\n\n"
+            "Welcome! Manage your connected channels "
+            "using the buttons below.",
             reply_markup=main_keyboard()
+        )
+
+    @app.on_callback_query(
+        filters.regex("^dashboard_home$")
+    )
+    async def dashboard_home(client, query):
+
+        await query.answer()
+
+        await query.message.edit_text(
+            "🤖 **Auto Approval Bot Dashboard**\n\n"
+            "Choose an option below:",
+            reply_markup=main_keyboard()
+        )
+
+    @app.on_callback_query(
+        filters.regex("^add_channel$")
+    )
+    async def add_channel_menu(client, query):
+
+        await query.answer()
+
+        await query.message.edit_text(
+            "➕ **Add Your Channel or Group**\n\n"
+            "1. Add this bot as administrator.\n"
+            "2. Give it Invite Users permission.\n"
+            "3. Send your Chat ID using this command:\n\n"
+            "`/addchannel -1001234567890`\n\n"
+            "Replace the example ID with your actual Chat ID.",
+            reply_markup=back_keyboard()
         )
 
     @app.on_callback_query(
         filters.regex("^my_channels$")
     )
-    async def my_channels(client, query: CallbackQuery):
-        channels = await get_user_channels(query.from_user.id)
+    async def my_channels_menu(client, query):
+
+        await query.answer()
+
+        channels = await get_user_channels(
+            query.from_user.id
+        )
 
         if not channels:
-            await query.answer(
-                "No channels added yet!",
-                show_alert=True
+            await query.message.edit_text(
+                "📢 **My Channels**\n\n"
+                "You have not connected any channels yet.\n"
+                "Use Add Channel to connect one.",
+                reply_markup=back_keyboard()
             )
             return
 
-        text = "📢 **YOUR CHANNELS**\n\n"
+        lines = ["📢 **Your Connected Channels**\n"]
+
+        for number, channel in enumerate(channels, 1):
+            lines.append(
+                f"{number}. {channel.get('title', 'Unknown')}\n"
+                f"ID: `{channel['chat_id']}`"
+            )
+
+        await query.message.edit_text(
+            "\n\n".join(lines),
+            reply_markup=back_keyboard()
+        )
+
+    @app.on_callback_query(
+        filters.regex("^statistics$")
+    )
+    async def statistics_menu(client, query):
+
+        await query.answer()
+
+        stats = await get_statistics(
+            query.from_user.id
+        )
+
+        await query.message.edit_text(
+            "📊 **Your Statistics**\n\n"
+            f"📢 Connected Channels: {stats['channels']}\n"
+            f"⚙️ Approval Jobs: {stats['jobs']}\n"
+            f"✅ Total Approved: {stats['approved']}",
+            reply_markup=back_keyboard()
+        )
+
+    @app.on_callback_query(
+        filters.regex("^dm_settings$")
+    )
+    async def dm_settings_menu(client, query):
+
+        await query.answer()
+
+        channels = await get_user_channels(
+            query.from_user.id
+        )
+
+        if not channels:
+            await query.message.edit_text(
+                "⚙️ Connect a channel first to configure DM settings.",
+                reply_markup=back_keyboard()
+            )
+            return
+
+        buttons = []
 
         for channel in channels:
-            text += (
-                f"• {channel.get('title', 'Unknown')}\n"
-                f"  ID: `{channel['chat_id']}`\n\n"
+            buttons.append([
+                InlineKeyboardButton(
+                    channel.get("title", "Channel")[:40],
+                    callback_data=f"dm_channel_{channel['chat_id']}"
+                )
+            ])
+
+        buttons.append([
+            InlineKeyboardButton(
+                "⬅️ Back",
+                callback_data="dashboard_home"
             )
+        ])
 
         await query.message.edit_text(
-            text,
-            reply_markup=InlineKeyboardMarkup([
-                [
-                    InlineKeyboardButton(
-                        "🔙 Back",
-                        callback_data="dashboard_home"
-                    )
-                ]
-            ])
+            "⚙️ **DM Settings**\n\n"
+            "Select a channel to configure its approval message.",
+            reply_markup=InlineKeyboardMarkup(buttons)
         )
-
-        await query.answer()
 
     @app.on_callback_query(
-        filters.regex("^dashboard_home$")
+        filters.regex(r"^dm_channel_-?\d+$")
     )
-    async def dashboard_home(client, query: CallbackQuery):
-        await query.message.edit_text(
-            "🤖 **AUTO APPROVAL BOT DASHBOARD**\n\n"
-            "Select an option:",
-            reply_markup=main_keyboard()
-        )
+    async def dm_channel_menu(client, query):
+
         await query.answer()
+
+        chat_id = int(query.data.replace("dm_channel_", ""))
+
+        channels = await get_user_channels(
+            query.from_user.id
+        )
+
+        if not any(c["chat_id"] == chat_id for c in channels):
+            await query.message.edit_text(
+                "❌ This channel does not belong to your account.",
+                reply_markup=back_keyboard()
+            )
+            return
+
+        await query.message.edit_text(
+            "✏️ **Set Approval DM Message**\n\n"
+            "Send this command in the bot's private chat:\n\n"
+            f"`/setdm {chat_id} Your welcome message`\n\n"
+            "Replace the example text with your own message.",
+            reply_markup=back_keyboard()
+        )
 
     @app.on_callback_query(
-        filters.regex("^(add_channel|dm_settings|statistics|help_menu)$")
+        filters.regex("^pending_requests$")
     )
-    async def dashboard_options(client, query: CallbackQuery):
-        messages = {
-            "add_channel": (
-                "➕ **ADD CHANNEL**\n\n"
-                "Add this bot as an administrator to your "
-                "channel or group with invite-user permission."
-            ),
-            "dm_settings": (
-                "⚙️ **DM SETTINGS**\n\n"
-                "DM message configuration will be available "
-                "through the settings commands."
-            ),
-            "statistics": (
-                "📊 **STATISTICS**\n\n"
-                "Your channel statistics will be available "
-                "after connecting a channel."
-            ),
-            "help_menu": (
-                "❓ **HELP**\n\n"
-                "Add the bot as an administrator and give it "
-                "permission to invite users."
-            )
-        }
+    async def pending_menu(client, query):
+
+        await query.answer()
 
         await query.message.edit_text(
-            messages[query.data],
-            reply_markup=InlineKeyboardMarkup([
-                [
-                    InlineKeyboardButton(
-                        "🔙 Back",
-                        callback_data="dashboard_home"
-                    )
-                ]
-            ])
+            "👥 **Pending Requests**\n\n"
+            "Pending request management will be available "
+            "after the pending approval controls are connected.",
+            reply_markup=back_keyboard()
         )
+
+    @app.on_callback_query(
+        filters.regex("^help_menu$")
+    )
+    async def help_menu(client, query):
+
         await query.answer()
+
+        await query.message.edit_text(
+            "❓ **Bot Help**\n\n"
+            "1. Add the bot as channel administrator.\n"
+            "2. Give Invite Users permission.\n"
+            "3. Connect your channel using Add Channel.\n"
+            "4. Configure your DM message.\n\n"
+            "Note: Users must start the bot privately "
+            "before it can send them a DM.",
+            reply_markup=back_keyboard()
+        )
