@@ -3,10 +3,19 @@ import asyncio
 import logging
 import os
 
-from pyrogram import Client, idle
 from aiohttp import web
+from pyrogram import Client, idle
 
-from config import API_ID, API_HASH, BOT_TOKEN
+from config import (
+    API_ID,
+    API_HASH,
+    BOT_TOKEN,
+    OWNER_ID,
+    validate_config
+)
+
+from database import get_running_jobs, close_database
+
 from handlers.start import register_start_handlers
 from handlers.dashboard import register_dashboard_handlers
 from handlers.approval import register_approval_handlers
@@ -14,10 +23,16 @@ from handlers.settings import register_settings_handlers
 from handlers.broadcast import register_broadcast_handlers
 from handlers.owner import register_owner_handlers
 
+from services.approval_service import approve_pending_requests
+from services.scheduler import start_scheduler, scheduler
+
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s"
 )
+
+logger = logging.getLogger(__name__)
 
 app = Client(
     "auto_approval_bot",
@@ -42,26 +57,71 @@ async def start_health_server():
     site = web.TCPSite(runner, "0.0.0.0", port)
 
     await site.start()
-    logging.info("Health server started on port %s", port)
+    logger.info("Health server started on port %s", port)
+
+    return runner
 
 
 async def main():
-    await app.start()
+    validate_config()
 
-    register_start_handlers(app)
-    register_dashboard_handlers(app)
-    register_approval_handlers(app)
-    register_settings_handlers(app)
-    register_broadcast_handlers(app)
-    register_owner_handlers(app)
+    tasks = []
+    runner = None
 
-    await start_health_server()
+    try:
+        await app.start()
+        logger.info("Telegram bot connected.")
 
-    logging.info("Auto Approval Bot started successfully!")
+        register_start_handlers(app)
+        register_dashboard_handlers(app)
+        register_approval_handlers(app)
+        register_settings_handlers(app)
+        register_broadcast_handlers(app)
+        register_owner_handlers(app)
 
-    await idle()
+        runner = await start_health_server()
 
-    await app.stop()
+        start_scheduler(app, OWNER_ID)
+
+        # Resume jobs that were running before a restart.
+        running_jobs = await get_running_jobs()
+
+        for job in running_jobs:
+            task = asyncio.create_task(
+                approve_pending_requests(
+                    app,
+                    job["chat_id"],
+                    job["owner_id"]
+                )
+            )
+            tasks.append(task)
+
+        logger.info("Auto Approval Bot started successfully!")
+
+        await idle()
+
+    except Exception:
+        logger.exception("Bot startup or runtime failed.")
+        raise
+
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
+
+        if runner:
+            await runner.cleanup()
+
+        if app.is_connected:
+            await app.stop()
+
+        await close_database()
 
 
 if __name__ == "__main__":
