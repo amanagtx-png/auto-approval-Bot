@@ -1,3 +1,4 @@
+
 services:
   - type: web
     name: auto-approval-bot
@@ -31,3 +32,9 @@ services:
 
       - key: TIMEZONE
         value: Asia/Kolkata
+
+      - key: APPROVAL_BATCH_SIZE
+        value: "20"
+
+      - key: APPROVAL_INTERVAL
+        value: "10"
