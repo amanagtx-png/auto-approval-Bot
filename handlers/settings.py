@@ -1,4 +1,5 @@
 
+import logging
 
 from pyrogram import filters
 
@@ -7,6 +8,8 @@ from database import (
     save_dm_settings
 )
 
+logger = logging.getLogger(__name__)
+
 
 def register_settings_handlers(app):
 
@@ -14,6 +17,9 @@ def register_settings_handlers(app):
         filters.command("setdm") & filters.private
     )
     async def set_dm_message(client, message):
+
+        if not message.from_user:
+            return
 
         if len(message.command) < 3:
             await message.reply_text(
@@ -25,6 +31,7 @@ def register_settings_handlers(app):
 
         try:
             chat_id = int(message.command[1])
+
         except ValueError:
             await message.reply_text(
                 "❌ Invalid Channel ID."
@@ -56,19 +63,32 @@ def register_settings_handlers(app):
             )
             return
 
-        saved = await save_dm_settings(
-            chat_id=chat_id,
-            owner_id=owner_id,
-            message=dm_message
-        )
-
-        if saved:
-            await message.reply_text(
-                "✅ **DM Message Updated!**\n\n"
-                f"Channel ID: `{chat_id}`\n\n"
-                "Your new approval message has been saved."
+        try:
+            saved = await save_dm_settings(
+                chat_id=chat_id,
+                owner_id=owner_id,
+                message=dm_message
             )
-        else:
+
+            if saved:
+                await message.reply_text(
+                    "✅ **DM Message Updated!**\n\n"
+                    f"📢 Channel ID: `{chat_id}`\n\n"
+                    "Your new approval message has been saved."
+                )
+
+            else:
+                await message.reply_text(
+                    "❌ Could not save your DM message. "
+                    "Please try again."
+                )
+
+        except Exception:
+            logger.exception(
+                "DM settings update failed for user %s",
+                owner_id
+            )
+
             await message.reply_text(
-                "❌ Could not save your DM message. Please try again."
+                "❌ Database error. Please try again later."
             )
