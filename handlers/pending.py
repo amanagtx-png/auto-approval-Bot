@@ -1,4 +1,5 @@
 
+
 import asyncio
 import logging
 
@@ -21,6 +22,7 @@ approval_tasks = {}
 
 
 async def show_pending_channel(query, chat_id):
+
     channel = await get_channel(chat_id)
 
     if not channel:
@@ -35,14 +37,28 @@ async def show_pending_channel(query, chat_id):
 
     if status == "running":
         buttons.append([
-            InlineKeyboardButton("⏸ Pause", callback_data=f"bulk_pause_{chat_id}"),
-            InlineKeyboardButton("🛑 Stop", callback_data=f"bulk_stop_{chat_id}")
+            InlineKeyboardButton(
+                "⏸ Pause",
+                callback_data=f"bulk_pause_{chat_id}"
+            ),
+            InlineKeyboardButton(
+                "🛑 Stop",
+                callback_data=f"bulk_stop_{chat_id}"
+            )
         ])
+
     elif status == "paused":
         buttons.append([
-            InlineKeyboardButton("▶️ Resume", callback_data=f"bulk_resume_{chat_id}"),
-            InlineKeyboardButton("🛑 Stop", callback_data=f"bulk_stop_{chat_id}")
+            InlineKeyboardButton(
+                "▶️ Resume",
+                callback_data=f"bulk_resume_{chat_id}"
+            ),
+            InlineKeyboardButton(
+                "🛑 Stop",
+                callback_data=f"bulk_stop_{chat_id}"
+            )
         ])
+
     else:
         buttons.append([
             InlineKeyboardButton(
@@ -52,8 +68,14 @@ async def show_pending_channel(query, chat_id):
         ])
 
     buttons.append([
-        InlineKeyboardButton("🔄 Refresh", callback_data=f"pending_channel_{chat_id}"),
-        InlineKeyboardButton("🔙 Back", callback_data="pending_requests")
+        InlineKeyboardButton(
+            "🔄 Refresh",
+            callback_data=f"pending_channel_{chat_id}"
+        ),
+        InlineKeyboardButton(
+            "🔙 Back",
+            callback_data="pending_requests"
+        )
     ])
 
     await query.message.edit_text(
@@ -69,10 +91,14 @@ def register_pending_handlers(app):
 
     @app.on_callback_query(filters.regex(r"^pending_requests$"))
     async def pending_menu(client, query):
+
         channels = await get_user_channels(query.from_user.id)
 
         if not channels:
-            await query.answer("पहले अपना चैनल add करें।", show_alert=True)
+            await query.answer(
+                "पहले अपना चैनल add करें।",
+                show_alert=True
+            )
             return
 
         buttons = []
@@ -86,7 +112,10 @@ def register_pending_handlers(app):
             ])
 
         buttons.append([
-            InlineKeyboardButton("🔙 Back", callback_data="home")
+            InlineKeyboardButton(
+                "🔙 Back",
+                callback_data="dashboard_home"
+            )
         ])
 
         await query.message.edit_text(
@@ -94,23 +123,33 @@ def register_pending_handlers(app):
             "जिस चैनल की requests manage करनी हैं, उसे चुनें:",
             reply_markup=InlineKeyboardMarkup(buttons)
         )
+
         await query.answer()
 
-    @app.on_callback_query(filters.regex(r"^pending_channel_-?\d+$"))
+    @app.on_callback_query(
+        filters.regex(r"^pending_channel_-?\d+$")
+    )
     async def pending_channel(client, query):
+
         chat_id = int(query.data.replace("pending_channel_", ""))
 
         channel = await get_channel(chat_id)
 
         if not channel or channel.get("owner_id") != query.from_user.id:
-            await query.answer("यह चैनल आपका नहीं है।", show_alert=True)
+            await query.answer(
+                "यह चैनल आपका नहीं है।",
+                show_alert=True
+            )
             return
 
         await show_pending_channel(query, chat_id)
         await query.answer()
 
-    @app.on_callback_query(filters.regex(r"^bulk_(start|resume|pause|stop)_-?\d+$"))
+    @app.on_callback_query(
+        filters.regex(r"^bulk_(start|resume|pause|stop)_-?\d+$")
+    )
     async def bulk_controls(client, query):
+
         action, chat_id_text = query.data.split("_", 2)[1:]
         chat_id = int(chat_id_text)
         owner_id = query.from_user.id
@@ -118,36 +157,57 @@ def register_pending_handlers(app):
         channel = await get_channel(chat_id)
 
         if not channel or channel.get("owner_id") != owner_id:
-            await query.answer("यह चैनल आपका नहीं है।", show_alert=True)
+            await query.answer(
+                "यह चैनल आपका नहीं है।",
+                show_alert=True
+            )
             return
 
         if action == "pause":
+
             await update_job_status(chat_id, "paused")
             await query.answer("Bulk approval paused.")
 
         elif action == "stop":
+
             await update_job_status(chat_id, "stopped")
             await query.answer("Bulk approval stopped.")
 
         else:
+
             job = await get_approval_job(chat_id)
 
             if action == "start":
+
                 if job and job.get("status") == "running":
-                    await query.answer("Approval पहले से चल रहा है।", show_alert=True)
+                    await query.answer(
+                        "Approval पहले से चल रहा है।",
+                        show_alert=True
+                    )
                     return
 
-                await save_approval_job(chat_id, owner_id, status="running")
+                await save_approval_job(
+                    chat_id,
+                    owner_id,
+                    status="running"
+                )
 
             elif action == "resume":
+
                 await update_job_status(chat_id, "running")
 
             existing_task = approval_tasks.get(chat_id)
 
             if not existing_task or existing_task.done():
+
                 task = asyncio.create_task(
-                    approve_pending_requests(client, chat_id, owner_id)
+                    approve_pending_requests(
+                        client,
+                        chat_id,
+                        owner_id
+                    )
                 )
+
                 approval_tasks[chat_id] = task
 
             await query.answer("Bulk approval started!")
