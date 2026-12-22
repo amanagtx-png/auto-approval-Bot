@@ -1,0 +1,9 @@
+
+pyrogram==2.0.106
+tgcrypto
+motor==3.7.1
+pymongo==4.9.2
+aiohttp==3.11.11
+apscheduler==3.10.4
+pytz==2024.2
+tzdata
