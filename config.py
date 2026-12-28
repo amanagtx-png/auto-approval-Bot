@@ -1,6 +1,8 @@
 
 import os
 
+import pytz
+
 # Telegram API Configuration
 API_ID = int(os.getenv("API_ID", "0"))
 API_HASH = os.getenv("API_HASH", "")
@@ -75,3 +77,8 @@ def validate_config():
         raise ValueError(
             "PORT must be between 1 and 65535."
         )
+
+    try:
+        pytz.timezone(TIMEZONE)
+    except pytz.UnknownTimeZoneError as error:
+        raise ValueError(f"Invalid TIMEZONE: {TIMEZONE}") from error
