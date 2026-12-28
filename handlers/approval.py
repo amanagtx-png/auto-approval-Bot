@@ -30,6 +30,14 @@ def register_approval_handlers(app):
             if member.status != ChatMemberStatus.ADMINISTRATOR:
                 return
 
+            privileges = member.privileges
+            if not privileges or not privileges.can_invite_users:
+                logger.warning(
+                    "Bot was promoted without Invite Users permission in %s",
+                    update.chat.id
+                )
+                return
+
             chat = update.chat
             admin_user = update.from_user
 
@@ -37,6 +45,15 @@ def register_approval_handlers(app):
                 logger.warning(
                     "Admin update has no actor for chat %s",
                     chat.id
+                )
+                return
+
+            existing = await get_channel(chat.id)
+            if existing and existing.get("owner_id") != admin_user.id:
+                logger.info(
+                    "Channel %s is already registered to owner %s",
+                    chat.id,
+                    existing.get("owner_id")
                 )
                 return
 
@@ -87,8 +104,6 @@ def register_approval_handlers(app):
                 user_id=user_id
             )
 
-            await increment_auto_approved(chat_id)
-
             logger.info(
                 "Approved join request from %s in %s",
                 user_id,
@@ -102,6 +117,14 @@ def register_approval_handlers(app):
                 chat_id
             )
             return
+
+        try:
+            await increment_auto_approved(chat_id)
+        except Exception:
+            logger.exception(
+                "Could not update approval statistics for chat %s",
+                chat_id
+            )
 
         dm_message = channel.get("dm_message") or DEFAULT_DM_MESSAGE
 
