@@ -160,17 +160,19 @@ async def main():
 
     finally:
 
-        for task in tasks:
+        all_approval_tasks = set(tasks) | set(approval_tasks.values())
 
+        for task in all_approval_tasks:
             if not task.done():
                 task.cancel()
 
-        if tasks:
-
+        if all_approval_tasks:
             await asyncio.gather(
-                *tasks,
+                *all_approval_tasks,
                 return_exceptions=True
             )
+
+        approval_tasks.clear()
 
         if scheduler.running:
             scheduler.shutdown(wait=False)
