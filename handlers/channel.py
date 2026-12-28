@@ -1,10 +1,9 @@
-
 import logging
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus
 
-from database import add_channel
+from database import add_channel, get_channel
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +26,7 @@ def register_channel_handlers(app):
         try:
             chat_id = int(message.command[1])
         except ValueError:
-            await message.reply_text(
-                "❌ Invalid Chat ID."
-            )
+            await message.reply_text("❌ Invalid Chat ID.")
             return
 
         owner_id = message.from_user.id
@@ -69,6 +66,14 @@ def register_channel_handlers(app):
             ):
                 await message.reply_text(
                     "❌ Give the bot Invite Users permission."
+                )
+                return
+
+            existing = await get_channel(chat.id)
+            if existing and existing.get("owner_id") != owner_id:
+                await message.reply_text(
+                    "❌ This channel is already connected to another account.\n"
+                    "Ask the registered owner to manage it."
                 )
                 return
 
