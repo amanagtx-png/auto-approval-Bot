@@ -5,6 +5,7 @@ from config import DEFAULT_DM_MESSAGE
 from database import (
     get_user_channels,
     get_statistics,
+    get_channel,
     get_dm_settings,
     clear_dm_settings,
     remove_channel,
@@ -144,7 +145,7 @@ def register_dashboard_handlers(app):
     @app.on_callback_query(filters.regex(r"^dm_channel_-?\\d+$"))
     async def dm_channel_menu(client, query):
         chat_id = int(query.data.replace("dm_channel_", ""))
-        channel = await __import__("database").get_channel(chat_id)
+        channel = await get_channel(chat_id)
 
         if not channel or channel.get("owner_id") != query.from_user.id:
             await query.answer("This channel is not connected to your account.", show_alert=True)
