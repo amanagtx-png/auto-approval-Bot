@@ -1,4 +1,3 @@
-
 from pyrogram import filters
 from pyrogram.types import (
     Message,
@@ -14,19 +13,31 @@ def owner_keyboard():
     return InlineKeyboardMarkup([
         [
             InlineKeyboardButton(
-                "📊 Refresh Statistics",
-                callback_data="owner_refresh"
+                "📊 Bot Statistics",
+                callback_data="owner_stats"
             )
         ],
         [
             InlineKeyboardButton(
-                "📢 Broadcast Help",
-                callback_data="owner_broadcast_help"
+                "📢 Broadcast",
+                callback_data="owner_broadcast"
             )
         ],
         [
             InlineKeyboardButton(
-                "🔙 Close Panel",
+                "👥 Total Users",
+                callback_data="owner_users"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "📡 Bot Status",
+                callback_data="owner_status"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "❌ Close",
                 callback_data="owner_close"
             )
         ]
@@ -57,7 +68,6 @@ def register_owner_handlers(app):
 
     @app.on_message(filters.command("owner") & filters.private)
     async def owner_panel(client, message: Message):
-
         if not message.from_user or message.from_user.id != OWNER_ID:
             await message.reply_text(
                 "⛔ You are not authorized to access this panel."
@@ -69,29 +79,27 @@ def register_owner_handlers(app):
             reply_markup=owner_keyboard()
         )
 
-    @app.on_callback_query(filters.regex(r"^owner_refresh$"))
-    async def owner_refresh(client, query):
-
+    @app.on_callback_query(filters.regex(r"^owner_(stats|refresh)$"))
+    async def owner_stats(client, query):
         if query.from_user.id != OWNER_ID:
             await query.answer("Not authorized!", show_alert=True)
             return
 
         await query.answer("Statistics refreshed!")
-
         await query.message.edit_text(
             await get_owner_text(),
             reply_markup=owner_keyboard()
         )
 
-    @app.on_callback_query(filters.regex(r"^owner_broadcast_help$"))
-    async def owner_broadcast_help(client, query):
-
+    @app.on_callback_query(
+        filters.regex(r"^owner_(broadcast|broadcast_help)$")
+    )
+    async def owner_broadcast(client, query):
         if query.from_user.id != OWNER_ID:
             await query.answer("Not authorized!", show_alert=True)
             return
 
         await query.answer()
-
         await query.message.edit_text(
             "📢 **OWNER BROADCAST**\n\n"
             "To broadcast a message:\n\n"
@@ -99,12 +107,63 @@ def register_owner_handlers(app):
             "2. Reply to that message with:\n\n"
             "`/broadcast`\n\n"
             "The bot will send the announcement to registered users.\n\n"
-            "⚠️ Make sure your announcement is correct before sending.",
+            "⚠️ Check your announcement before sending.",
             reply_markup=InlineKeyboardMarkup([
                 [
                     InlineKeyboardButton(
                         "⬅️ Back to Owner Panel",
-                        callback_data="owner_refresh"
+                        callback_data="owner_stats"
+                    )
+                ]
+            ])
+        )
+
+    @app.on_callback_query(filters.regex(r"^owner_users$"))
+    async def owner_users(client, query):
+        if query.from_user.id != OWNER_ID:
+            await query.answer("Not authorized!", show_alert=True)
+            return
+
+        total_users = await users_col.count_documents({})
+        await query.answer()
+        await query.message.edit_text(
+            "👥 **TOTAL USERS**\n\n"
+            f"Registered users: `{total_users}`",
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton(
+                        "⬅️ Back to Owner Panel",
+                        callback_data="owner_stats"
+                    )
+                ]
+            ])
+        )
+
+    @app.on_callback_query(filters.regex(r"^owner_status$"))
+    async def owner_status(client, query):
+        if query.from_user.id != OWNER_ID:
+            await query.answer("Not authorized!", show_alert=True)
+            return
+
+        try:
+            me = await client.get_me()
+            connected = bool(client.is_connected)
+            status = "🟢 Online" if connected else "🔴 Offline"
+            username = f"@{me.username}" if me.username else "Not set"
+        except Exception:
+            status = "🔴 Status unavailable"
+            username = "Unavailable"
+
+        await query.answer()
+        await query.message.edit_text(
+            "📡 **BOT STATUS**\n\n"
+            f"Status: {status}\n"
+            f"Username: {username}",
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton(
+                        "⬅️ Back to Owner Panel",
+                        callback_data="owner_stats"
                     )
                 ]
             ])
@@ -112,12 +171,9 @@ def register_owner_handlers(app):
 
     @app.on_callback_query(filters.regex(r"^owner_close$"))
     async def owner_close(client, query):
-
         if query.from_user.id != OWNER_ID:
             await query.answer("Not authorized!", show_alert=True)
             return
 
         await query.answer("Panel closed.")
-        await query.message.edit_text(
-            "👑 Owner Panel closed."
-        )
+        await query.message.edit_text("👑 Owner Panel closed.")
