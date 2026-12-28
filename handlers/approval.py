@@ -1,11 +1,14 @@
-
 import logging
 
-from pyrogram import filters
 from pyrogram.types import ChatJoinRequest, ChatMemberUpdated
 from pyrogram.enums import ChatMemberStatus
 
-from database import get_channel, add_channel
+from config import DEFAULT_DM_MESSAGE
+from database import (
+    get_channel,
+    add_channel,
+    increment_auto_approved
+)
 
 logger = logging.getLogger(__name__)
 
@@ -14,19 +17,25 @@ def register_approval_handlers(app):
 
     @app.on_chat_member_updated()
     async def detect_bot_admin(client, update: ChatMemberUpdated):
-
         try:
             if not update.new_chat_member:
                 return
 
             member = update.new_chat_member
-
             bot_user = await client.get_me()
 
             if member.user.id != bot_user.id:
                 return
 
             if member.status != ChatMemberStatus.ADMINISTRATOR:
+                return
+
+            privileges = member.privileges
+            if not privileges or not privileges.can_invite_users:
+                logger.warning(
+                    "Bot was promoted without Invite Users permission in %s",
+                    update.chat.id
+                )
                 return
 
             chat = update.chat
@@ -36,6 +45,15 @@ def register_approval_handlers(app):
                 logger.warning(
                     "Admin update has no actor for chat %s",
                     chat.id
+                )
+                return
+
+            existing = await get_channel(chat.id)
+            if existing and existing.get("owner_id") != admin_user.id:
+                logger.info(
+                    "Channel %s is already registered to owner %s",
+                    chat.id,
+                    existing.get("owner_id")
                 )
                 return
 
@@ -60,7 +78,6 @@ def register_approval_handlers(app):
                     f"🆔 ID: `{chat.id}`\n\n"
                     "Join requests will now be monitored."
                 )
-
             except Exception as dm_error:
                 logger.info(
                     "Could not DM administrator %s: %s",
@@ -73,7 +90,6 @@ def register_approval_handlers(app):
 
     @app.on_chat_join_request()
     async def auto_approve(client, request: ChatJoinRequest):
-
         chat_id = request.chat.id
         user_id = request.from_user.id
 
@@ -102,16 +118,23 @@ def register_approval_handlers(app):
             )
             return
 
-        dm_message = channel.get("dm_message")
+        try:
+            await increment_auto_approved(chat_id)
+        except Exception:
+            logger.exception(
+                "Could not update approval statistics for chat %s",
+                chat_id
+            )
+
+        dm_message = channel.get("dm_message") or DEFAULT_DM_MESSAGE
 
         if dm_message:
-
             try:
                 await client.send_message(
                     chat_id=user_id,
-                    text=dm_message
+                    text=dm_message,
+                    parse_mode=None
                 )
-
             except Exception as dm_error:
                 logger.warning(
                     "Could not DM user %s: %s",

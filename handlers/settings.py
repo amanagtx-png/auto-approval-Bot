@@ -45,8 +45,12 @@ def register_settings_handlers(app):
         )[2].strip()
 
         if not dm_message:
+            await message.reply_text("❌ Please enter a DM message.")
+            return
+
+        if len(dm_message) > 4000:
             await message.reply_text(
-                "❌ Please enter a DM message."
+                "❌ Message is too long. Please keep it under 4000 characters."
             )
             return
 
@@ -74,7 +78,8 @@ def register_settings_handlers(app):
                 await message.reply_text(
                     "✅ **DM Message Updated!**\n\n"
                     f"📢 Channel ID: `{chat_id}`\n\n"
-                    "Your new approval message has been saved."
+                    "Your new approval message has been saved.\\n"
+                    "It will be sent only after automatic approval of new join requests."
                 )
 
             else:
