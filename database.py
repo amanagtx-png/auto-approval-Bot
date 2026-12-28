@@ -124,6 +124,17 @@ async def get_dm_settings(chat_id):
     return None
 
 
+async def clear_dm_settings(chat_id, owner_id):
+    result = await channels_col.update_one(
+        {"chat_id": chat_id, "owner_id": owner_id},
+        {
+            "$unset": {"dm_message": ""},
+            "$set": {"updated_at": current_time()}
+        }
+    )
+    return result.matched_count > 0
+
+
 async def save_approval_job(chat_id, owner_id, status="running"):
     await jobs_col.update_one(
         {"chat_id": chat_id},
