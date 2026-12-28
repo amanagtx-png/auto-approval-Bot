@@ -163,6 +163,9 @@ def register_pending_handlers(app):
 
         elif action == "stop":
             await update_job_status(chat_id, "stopped")
+            task = approval_tasks.pop(chat_id, None)
+            if task and not task.done():
+                task.cancel()
             await query.answer("Bulk approval stopped.")
 
         else:
