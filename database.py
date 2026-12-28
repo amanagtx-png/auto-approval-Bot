@@ -98,7 +98,13 @@ async def remove_channel(chat_id, owner_id):
             }
         }
     )
-    return result.matched_count > 0
+    if result.matched_count > 0:
+        await jobs_col.update_one(
+            {"chat_id": chat_id, "owner_id": owner_id},
+            {"$set": {"status": "stopped", "updated_at": current_time()}}
+        )
+        return True
+    return False
 
 
 async def save_dm_settings(chat_id, owner_id, message):
