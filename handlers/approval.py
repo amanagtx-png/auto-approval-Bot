@@ -132,7 +132,8 @@ def register_approval_handlers(app):
             try:
                 await client.send_message(
                     chat_id=user_id,
-                    text=dm_message
+                    text=dm_message,
+                    parse_mode=None
                 )
             except Exception as dm_error:
                 logger.warning(
