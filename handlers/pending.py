@@ -23,8 +23,8 @@ approval_tasks = {}
 async def show_pending_channel(client, query, chat_id):
     channel = await get_channel(chat_id)
 
-    if not channel:
-        await query.answer("Channel not found.", show_alert=True)
+    if not channel or not channel.get("active", True):
+        await query.answer("Channel is not connected.", show_alert=True)
         return
 
     job = await get_approval_job(chat_id)
@@ -130,9 +130,9 @@ def register_pending_handlers(app):
 
         channel = await get_channel(chat_id)
 
-        if not channel or channel.get("owner_id") != query.from_user.id:
+        if not channel or not channel.get("active", True) or channel.get("owner_id") != query.from_user.id:
             await query.answer(
-                "यह चैनल आपका नहीं है।",
+                "यह चैनल आपका नहीं है या disconnected है।",
                 show_alert=True
             )
             return
@@ -150,9 +150,9 @@ def register_pending_handlers(app):
 
         channel = await get_channel(chat_id)
 
-        if not channel or channel.get("owner_id") != owner_id:
+        if not channel or not channel.get("active", True) or channel.get("owner_id") != owner_id:
             await query.answer(
-                "यह चैनल आपका नहीं है।",
+                "यह चैनल आपका नहीं है या disconnected है।",
                 show_alert=True
             )
             return
