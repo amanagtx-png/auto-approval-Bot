@@ -142,7 +142,7 @@ def register_dashboard_handlers(app):
             reply_markup=InlineKeyboardMarkup(buttons)
         )
 
-    @app.on_callback_query(filters.regex(r"^dm_channel_-?\\d+$"))
+    @app.on_callback_query(filters.regex(r"^dm_channel_-?\d+$"))
     async def dm_channel_menu(client, query):
         chat_id = int(query.data.replace("dm_channel_", ""))
         channel = await get_channel(chat_id)
@@ -160,7 +160,7 @@ def register_dashboard_handlers(app):
             reply_markup=channel_settings_keyboard(chat_id)
         )
 
-    @app.on_callback_query(filters.regex(r"^dm_set_-?\\d+$"))
+    @app.on_callback_query(filters.regex(r"^dm_set_-?\d+$"))
     async def dm_set_help(client, query):
         chat_id = int(query.data.replace("dm_set_", ""))
         channels = await get_user_channels(query.from_user.id)
@@ -177,7 +177,7 @@ def register_dashboard_handlers(app):
             reply_markup=channel_settings_keyboard(chat_id)
         )
 
-    @app.on_callback_query(filters.regex(r"^dm_reset_-?\\d+$"))
+    @app.on_callback_query(filters.regex(r"^dm_reset_-?\d+$"))
     async def dm_reset(client, query):
         chat_id = int(query.data.replace("dm_reset_", ""))
         channels = await get_user_channels(query.from_user.id)
@@ -192,7 +192,7 @@ def register_dashboard_handlers(app):
             reply_markup=channel_settings_keyboard(chat_id)
         )
 
-    @app.on_callback_query(filters.regex(r"^channel_remove_-?\\d+$"))
+    @app.on_callback_query(filters.regex(r"^channel_remove_-?\d+$"))
     async def channel_remove(client, query):
         chat_id = int(query.data.replace("channel_remove_", ""))
         removed = await remove_channel(chat_id, query.from_user.id)
